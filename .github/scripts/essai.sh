@@ -14,7 +14,7 @@ P
 }
 voit() { for _ in $(seq 15); do vue; grep -qF -- "$1" s/t && return 0; sleep 2; done; return 1; }
 touche() { voit "$1" || ko "« $1 » introuvable"; read -r x y _ < <(grep -F -- "$1" s/t | tail -1); adb shell input tap "$x" "$y"; sleep 2; }
-cherche() { for _ in 1 2 3 4 5 6; do vue; grep -qF -- "$1" s/t && return 0; adb shell input swipe 500 1500 500 700 400; sleep 1; done; return 1; }
+cherche() { for _ in 1 2 3 4 5 6; do vue; grep -qF -- "$1" s/t && return 0; adb shell input swipe 500 1700 500 900 500; sleep 1; done; return 1; }
 photo() { adb exec-out screencap -p > s/p.png; ffmpeg -loglevel error -y -i s/p.png -vf scale=360:-1 -q:v 8 s/p.jpg; echo "PHOTO $1 $(base64 -w0 s/p.jpg)"; }
 son() { ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$2:duration=150" -b:a 48k "${@:3}" "s/$1"; adb shell mkdir -p "'$M/$DOS'"; adb push "s/$1" "$M/$DOS/" >/dev/null || ko "copie $1"; }
 adb root >/dev/null; sleep 5; adb wait-for-device
