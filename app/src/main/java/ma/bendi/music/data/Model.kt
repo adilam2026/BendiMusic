@@ -19,6 +19,8 @@ data class Track(
     val isMusic: Boolean,
     val excl: Rules.Excl?,
     val fromFolder: Boolean = false,
+    /** Durée relue dans le fichier lui-même (Android ne la donnait pas, ou une valeur fausse). */
+    val durChecked: Boolean = false,
 ) {
     val sd: Boolean get() = volume != "external_primary" && !fromFolder
     val folderId: String get() = "$volume|$relPath"
@@ -27,7 +29,7 @@ data class Track(
         put("k", key); put("u", uri); put("v", volume); put("p", relPath); put("f", fileName)
         put("t", tagTitle ?: JSONObject.NULL); put("a", tagArtist ?: JSONObject.NULL)
         put("d", durationMs ?: -1L); put("al", albumId ?: -1L); put("s", size); put("m", modified)
-        put("im", isMusic); put("x", excl?.name ?: JSONObject.NULL); put("ff", fromFolder)
+        put("im", isMusic); put("x", excl?.name ?: JSONObject.NULL); put("ff", fromFolder); put("dc", durChecked)
     }
 
     companion object {
@@ -40,6 +42,7 @@ data class Track(
             size = o.optLong("s"), modified = o.optLong("m"), isMusic = o.optBoolean("im", true),
             excl = if (o.isNull("x")) null else runCatching { Rules.Excl.valueOf(o.getString("x")) }.getOrNull(),
             fromFolder = o.optBoolean("ff", false),
+            durChecked = o.optBoolean("dc", false),
         )
 
         fun listToJson(l: List<Track>) = JSONArray().apply { l.forEach { put(it.toJson()) } }.toString()

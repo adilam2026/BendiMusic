@@ -91,7 +91,7 @@ fun SettingsScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
             Card {
                 SetRow(Icons.Rounded.HelpOutline, "À vérifier", if (lib.review.isEmpty()) "Rien à vérifier" else Rules.count(lib.review.size) + " à trier", { vm.go(Screen.Review) })
                 SetRow(Icons.Rounded.VisibilityOff, "Éléments masqués", "${lib.hidden.size} morceau(x), ${lib.hiddenFolders.size} dossier(s)", { vm.go(Screen.Hidden) })
-                SetRow(Icons.Rounded.Block, "Exclusions automatiques", "WhatsApp, appels, dictaphone, sonneries · ${lib.excluded.values.sum()} fichiers", { vm.go(Screen.Excl) })
+                SetRow(Icons.Rounded.Block, "Exclusions automatiques", "WhatsApp, appels, dictaphone, moins de 2 min · ${lib.excluded.values.sum()} fichiers", { vm.go(Screen.Excl) })
             }
         }
         item { SectionTitle("Apparence") }

@@ -21,6 +21,7 @@ object Scanner {
         val out = ArrayList<Track>(2048)
         val volumes = runCatching { MediaStore.getExternalVolumeNames(ctx) }.getOrDefault(setOf(MediaStore.VOLUME_EXTERNAL_PRIMARY))
         for (vol in volumes) out += queryVolume(ctx, vol)
+        fixDurations(ctx, out, previous)
         if (extraFolders.isNotEmpty()) {
             val prevByUri = previous.filter { it.fromFolder }.associateBy { it.uri }
             val seen = out.mapTo(HashSet()) { it.fileName.lowercase() + "|" + it.size }
@@ -32,7 +33,8 @@ object Scanner {
     fun generation(ctx: Context): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return ""
         val volumes = runCatching { MediaStore.getExternalVolumeNames(ctx) }.getOrDefault(emptySet())
-        return volumes.sorted().joinToString(";") { "$it:" + runCatching { MediaStore.getGeneration(ctx, it) }.getOrDefault(0L) }
+        // « v2 » : la version 2 relit les durées douteuses, ce qui force une nouvelle analyse après la mise à jour.
+        return "v2|" + volumes.sorted().joinToString(";") { "$it:" + runCatching { MediaStore.getGeneration(ctx, it) }.getOrDefault(0L) }
     }
 
     private fun queryVolume(ctx: Context, vol: String): List<Track> {
@@ -90,6 +92,34 @@ object Scanner {
         return res
     }
 
+    /**
+     * Certains fichiers (souvent des enregistrements) sont indexés par Android sans durée, ou avec une durée
+     * de moins d'une seconde qui est fausse. On relit alors la durée dans le fichier lui-même, une seule fois :
+     * le résultat est gardé tant que le fichier ne change pas. Le temps passé est plafonné pour tenir les 15 s ;
+     * ce qui n'a pas pu être relu reste en « Durée inconnue » (jamais caché) et sera relu à l'analyse suivante.
+     */
+    private fun fixDurations(ctx: Context, list: ArrayList<Track>, previous: List<Track>) {
+        val prev = previous.associateBy { it.key }
+        val deadline = System.nanoTime() + 6_000_000_000L
+        for (i in list.indices) {
+            val t = list[i]
+            if (t.excl != null || !Rules.suspectDuration(t.durationMs)) continue
+            val old = prev[t.key]
+            if (old != null && old.durChecked && old.size == t.size && old.modified == t.modified) {
+                list[i] = t.copy(durationMs = old.durationMs, durChecked = true); continue
+            }
+            if (System.nanoTime() > deadline) { list[i] = t.copy(durationMs = null); continue }
+            val real = runCatching {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(ctx, Uri.parse(t.uri))
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally { runCatching { r.release() } }
+            }.getOrNull()?.takeIf { it > 0 }
+            list[i] = t.copy(durationMs = real, durChecked = real != null)
+        }
+    }
+
     /** Dossier ajouté à la main (sélecteur Android) : utile pour les fichiers qu'Android n'a pas indexés. */
     private fun scanTree(ctx: Context, tree: Uri, prev: Map<String, Track>, seen: MutableSet<String>): List<Track> {
         val root = DocumentFile.fromTreeUri(ctx, tree) ?: return emptyList()
@@ -124,7 +154,7 @@ object Scanner {
                     key = "doc:$uri", uri = uri, volume = "folder", relPath = rel, fileName = n,
                     tagTitle = title?.takeIf { Rules.validTag(it) }, tagArtist = artist?.takeIf { Rules.validTag(it) },
                     durationMs = dur?.takeIf { it > 0 }, albumId = null, size = size, modified = mod,
-                    isMusic = true, excl = null, fromFolder = true,
+                    isMusic = true, excl = null, fromFolder = true, durChecked = true,
                 )
             }
         }
@@ -134,7 +164,7 @@ object Scanner {
 
     fun report(old: List<Track>, new: List<Track>, seconds: Double, visible: Int): ScanReport {
         val oldBy = old.associateBy { it.key }; val newBy = new.associateBy { it.key }
-        val considered = { t: Track -> t.excl == null }
+        val considered = { t: Track -> t.excl == null && !Rules.tooShort(t.durationMs, t.durChecked) }
         val added = new.filter { considered(it) && it.key !in oldBy }
         val removedRaw = old.filter { considered(it) && it.key !in newBy }
         // Un fichier déplacé garde souvent son identifiant ; sinon on le reconnaît par nom + taille.

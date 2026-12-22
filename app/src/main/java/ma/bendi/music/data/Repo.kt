@@ -95,7 +95,7 @@ object Repo {
     fun recompute() {
         val s = store
         val corr = s.corrections; val hiddenK = s.hidden; val hiddenF = s.hiddenFolders; val review = s.review
-        val considered = raw.filter { it.excl == null }
+        val considered = raw.filter { it.excl == null && !Rules.tooShort(it.durationMs, it.durChecked) }
         val known = considered.mapNotNull { it.tagArtist }.map { Rules.norm(it) }.toSet()
         val info = HashMap<String, Info>(raw.size)
         for (t in considered) {
@@ -111,7 +111,7 @@ object Repo {
         val visible = considered.filter {
             it.key !in hiddenK && it.folderId !in hiddenF && (it.isMusic || review[it.key] == "add")
         }
-        val excluded = raw.mapNotNull { it.excl }.groupingBy { it }.eachCount()
+        val excluded = raw.mapNotNull { it.excl ?: if (Rules.tooShort(it.durationMs, it.durChecked)) Rules.Excl.SHORT else null }.groupingBy { it }.eachCount()
         val title = { t: Track -> info[t.key]?.title ?: t.fileName }
         // Dossiers
         val byFolder = visible.groupBy { it.folderId }

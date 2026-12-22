@@ -82,4 +82,19 @@ class RulesTest {
         assertEquals("7 h 27", Rules.total(s(447, 0)))
         assertEquals("2 morceaux", Rules.count(2)); assertEquals("1 morceau", Rules.count(1))
     }
+
+    @Test fun tracks_under_two_minutes_are_too_short() {
+        assertTrue(Rules.tooShort(s(1, 59)))
+        assertTrue(Rules.tooShort(s(0, 8)))
+        assertFalse(Rules.tooShort(s(2, 0)))
+        assertFalse(Rules.tooShort(s(9, 8)))
+        assertFalse(Rules.tooShort(null))
+        assertFalse(Rules.tooShort(0))
+        // Moins d'une seconde : douteux tant que la durée n'a pas été relue dans le fichier.
+        assertFalse(Rules.tooShort(99))
+        assertTrue(Rules.tooShort(99, checked = true))
+        assertTrue(Rules.suspectDuration(null))
+        assertTrue(Rules.suspectDuration(99))
+        assertFalse(Rules.suspectDuration(s(0, 8)))
+    }
 }

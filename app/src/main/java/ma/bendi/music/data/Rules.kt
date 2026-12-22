@@ -54,9 +54,22 @@ object Rules {
 
     // ---- Durées ----
     enum class DurGroup(val label: String) {
-        A("Moins de 3 min"), B("De 3 à moins de 5 min"), C("De 5 à moins de 10 min"),
+        A("De 2 à moins de 3 min"), B("De 3 à moins de 5 min"), C("De 5 à moins de 10 min"),
         D("De 10 à 20 min incluses"), E("Plus de 20 min"), U("Durée inconnue")
     }
+
+    /** Durée minimale affichée : les morceaux plus courts sont cachés (notes vocales, extraits, bips). */
+    const val MIN_MS = 120_000L
+
+    /**
+     * Durée connue et inférieure à 2 minutes. Une durée inconnue n'est jamais cachée, et une durée de moins
+     * d'une seconde ne compte que si elle a été relue dans le fichier ([checked]) : Android en donne de fausses.
+     */
+    fun tooShort(ms: Long?, checked: Boolean = false): Boolean =
+        ms != null && ms > 0 && ms < MIN_MS && (ms >= 1000 || checked)
+
+    /** Durée donnée par Android qu'on revérifie dans le fichier : absente ou de moins d'une seconde. */
+    fun suspectDuration(ms: Long?): Boolean = ms == null || ms < 1000
 
     fun durGroup(ms: Long?): DurGroup {
         if (ms == null || ms <= 0) return DurGroup.U
@@ -76,7 +89,8 @@ object Rules {
         RECORDER("Enregistrements du dictaphone"),
         CALLS("Enregistrements d’appels"),
         SYSTEM("Sonneries, alarmes, notifications"),
-        SPOKEN("Podcasts et livres audio")
+        SPOKEN("Podcasts et livres audio"),
+        SHORT("Morceaux de moins de 2 minutes")
     }
 
     private val WA = setOf("whatsapp", "whatsapp business", "com.whatsapp", "com.whatsapp.w4b", "whatsapp audio",
