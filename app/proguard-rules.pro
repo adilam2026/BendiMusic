@@ -1,0 +1,2 @@
+-keep class ma.bendi.music.playback.PlaybackService { *; }
+-keep class ma.bendi.music.data.WeeklyScanWorker { *; }
