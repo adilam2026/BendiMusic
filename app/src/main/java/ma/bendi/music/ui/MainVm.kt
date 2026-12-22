@@ -38,6 +38,8 @@ sealed class Screen {
     data object Review : Screen()
     data object Hidden : Screen()
     data object Excl : Screen()
+    data object ExclFolders : Screen()
+    data object PickFolder : Screen()
 }
 
 enum class Phase { WELCOME, DENIED, READY }

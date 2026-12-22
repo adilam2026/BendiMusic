@@ -30,7 +30,7 @@ jobs:
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/bendi.jks"
             echo "BM_KEYSTORE=$RUNNER_TEMP/bendi.jks" >> "$GITHUB_ENV"
           else
-            echo "Aucune clé fournie : l'APK sera signé avec la clé de debug."
+            echo "Aucune clé fournie : version de test (ma.bendi.music.test)."
           fi
 
       - name: Tests et compilation

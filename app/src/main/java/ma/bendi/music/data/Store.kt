@@ -26,6 +26,10 @@ class Store(ctx: Context) {
 
     var hidden: Set<String> get() = strSet("hidden"); set(v) = putSet("hidden", v)
     var hiddenFolders: Set<String> get() = strSet("hiddenF"); set(v) = putSet("hiddenF", v)
+    /** Dossiers exclus à la main (avec leurs sous-dossiers). */
+    var excludedFolders: Set<String> get() = strSet("exclF"); set(v) = putSet("exclF", v)
+    /** Dossiers exclus automatiquement que l'utilisateur veut quand même voir. */
+    var allowedFolders: Set<String> get() = strSet("allowF"); set(v) = putSet("allowF", v)
     var extraFolders: Set<String> get() = strSet("extraF"); set(v) = putSet("extraF", v)
 
     /** Décisions « À vérifier » : clé -> "add" ou "hide". */

@@ -60,6 +60,18 @@ data class Folder(val id: String, val name: String, val parent: String, val sd: 
 
 data class ArtistGroup(val name: String?, val tracks: List<Track>) { val label get() = name ?: "Artiste inconnu" }
 
+/** Un dossier écarté automatiquement : raison principale et nombre de fichiers. */
+data class AutoFolder(val id: String, val reason: Rules.Excl, val count: Int)
+
+/** Un dossier du téléphone qui contient de l'audio, pour la liste « Exclure un dossier ». */
+data class AnyFolder(val id: String, val count: Int)
+
+fun folderPath(id: String): String {
+    val vol = id.substringBefore('|'); val p = id.substringAfter('|').trimEnd('/').replace("/", " › ")
+    val where = when (vol) { "external_primary" -> ""; "folder" -> "Dossier ajouté › "; else -> "Carte SD › " }
+    return (where + p).trimEnd(' ', '›').ifEmpty { "Stockage interne" }
+}
+
 data class ScanReport(
     val seconds: Double,
     val total: Int,

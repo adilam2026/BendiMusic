@@ -5,6 +5,11 @@ plugins {
 }
 
 val ksFile = System.getenv("BM_KEYSTORE")?.let { file(it) }
+val hasKey = ksFile != null && ksFile.exists()
+// Version définitive non signée, signée ensuite à part : -PbendiUnsigned
+val unsignedRelease = project.hasProperty("bendiUnsigned")
+val definitive = hasKey || unsignedRelease
+val number = (System.getenv("BM_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull()
 
 android {
     namespace = "ma.bendi.music"
@@ -14,13 +19,20 @@ android {
         applicationId = "ma.bendi.music"
         minSdk = 29
         targetSdk = 35
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionCode = number ?: 1
+        versionName = "1.0." + (number ?: 0)
+        manifestPlaceholders["appLabel"] = "BendiMusic"
+        // Sans clé durable : version de test, qui n'occupe jamais la place de la version définitive.
+        if (!definitive) {
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            manifestPlaceholders["appLabel"] = "BendiMusic Test"
+        }
     }
 
     signingConfigs {
         create("bendi") {
-            if (ksFile != null && ksFile.exists()) {
+            if (hasKey) {
                 storeFile = ksFile
                 storePassword = System.getenv("BM_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("BM_KEY_ALIAS")
@@ -34,7 +46,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (ksFile != null && ksFile.exists()) signingConfigs.getByName("bendi") else signingConfigs.getByName("debug")
+            signingConfig = if (unsignedRelease) null else signingConfigs.getByName(if (hasKey) "bendi" else "debug")
         }
     }
 

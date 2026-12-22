@@ -170,6 +170,8 @@ private fun Main(vm: MainVm) {
                     Screen.Review -> ReviewScreen(vm, lib, pad)
                     Screen.Hidden -> HiddenScreen(vm, lib, pad)
                     Screen.Excl -> ExclScreen(vm, lib, pad)
+                    Screen.ExclFolders -> ExclFoldersScreen(vm, lib, pad)
+                    Screen.PickFolder -> PickFolderScreen(vm, lib, pad)
                     Screen.Player -> {}
                 }
             }

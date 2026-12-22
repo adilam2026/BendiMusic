@@ -178,7 +178,7 @@ fun HomeScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
             }
         }
         // Récents
-        val rec = vm.recent.filter { it != last?.key }.mapNotNull { lib.byKey[it] }.filter { t -> t.excl == null }.take(10)
+        val rec = vm.recent.filter { it != last?.key }.mapNotNull { lib.byKey[it] }.filter { t -> t.key in lib.visibleKeys }.take(10)
         if (rec.isNotEmpty()) {
             item { SectionTitle("Écoutés récemment") }
             item {

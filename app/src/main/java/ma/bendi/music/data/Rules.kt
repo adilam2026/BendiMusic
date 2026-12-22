@@ -85,30 +85,92 @@ object Rules {
 
     // ---- Exclusions par segments de chemin ----
     enum class Excl(val label: String) {
-        WHATSAPP("WhatsApp et WhatsApp Business"),
-        RECORDER("Enregistrements du dictaphone"),
+        WHATSAPP("Vocaux et audios WhatsApp"),
+        MESSAGING("Vocaux Telegram et autres messageries"),
+        RECORDER("Dictaphone et mémos vocaux"),
         CALLS("Enregistrements d’appels"),
         SYSTEM("Sonneries, alarmes, notifications"),
         SPOKEN("Podcasts et livres audio"),
         SHORT("Morceaux de moins de 2 minutes")
     }
 
-    private val WA = setOf("whatsapp", "whatsapp business", "com.whatsapp", "com.whatsapp.w4b", "whatsapp audio",
-        "whatsapp voice notes", "whatsapp business audio", "whatsapp business voice notes", "whatsapp documents", "whatsapp business documents", "com.whatsapp.w4b")
-    private val REC = setOf("recordings", "recorder", "voice recorder", "voicerecorder", "sound recorder", "soundrecorder", "voice recordings", "enregistrements", "dictaphone")
-    private val CALL = setOf("call", "calls", "call recordings", "callrecordings", "callrecord", "call recorder", "appels", "phonerecord")
+    /** Comparaison de noms de dossiers : sans accents, espaces, tirets ni majuscules. */
+    private fun compact(s: String) = norm(s).filter { it.isLetterOrDigit() }
+
+    // Dossiers dédiés aux enregistrements : tout leur contenu est exclu, quel que soit le nom des fichiers.
+    private val CALL_EXACT = setOf("call", "calls", "appels", "phonerecord", "phonerecords", "acrcalls")
+    private val CALL_PART = listOf("callrec", "callsrec", "recordedcall", "enregistrementdappel", "enregistrementsdappel", "enregistrementappel",
+        "enregistrementsappel", "enregistrementdesappel", "enregistrementsdesappel", "appelsenregistres", "مكالم")
+    private val VOICE_PART = listOf("voicenote", "voicememo", "voicerec", "soundrec", "audiorecorder", "voicemessage", "videonote",
+        "messagevocal", "messagesvoca", "memovocal", "memosvoca", "notevocale", "notesvocales", "enregistreurvocal", "enregistrementvocal",
+        "enregistrementsvoca", "dictaphone", "ملاحظاتصوتيه", "رسائلصوتيه", "تسجيلاتصوتيه", "مسجلالصوت")
+
+    // Dossiers mélangés : on y trouve des vocaux et de vrais morceaux, le fichier lui-même décide.
+    private val REC = setOf("recordings", "recording", "recorder", "enregistrements", "تسجيلات")
+    private val WA = setOf("whatsapp", "whatsappbusiness", "comwhatsapp", "comwhatsappw4b", "whatsappaudio", "whatsappbusinessaudio",
+        "whatsappdocuments", "whatsappbusinessdocuments")
+    private val MSG = setOf("telegram", "telegramaudio", "telegramdocuments", "telegramfiles", "orgtelegrammessenger", "orgtelegrammessengerweb",
+        "orgtelegramplus", "orgthunderdogchallegram", "orgthoughtcrimesecuresms", "messenger", "comfacebookorca", "viber", "comvibervoip",
+        "comimoandroidimoim", "jpnaverlineandroid", "wechat", "weixin", "comtencentmm", "comskyperaider", "comdiscord", "comsnapchatandroid",
+        "cominstagramandroid", "chthreemaapp", "comkakaotalk", "comgoogleandroidappsmessaging", "comsamsungandroidmessaging")
     private val SYS = setOf("ringtones", "alarms", "notifications", "ui", "sonneries")
 
-    /** Segment de chemin exclu, ou null. [relPath] = RELATIVE_PATH de MediaStore (ex. « Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/ »). */
-    fun exclusionFor(relPath: String, flags: Flags = Flags()): Excl? {
-        val segs = relPath.split('/').map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotEmpty() }
-        if (segs.any { it in WA }) return Excl.WHATSAPP
-        if (segs.any { it in CALL }) return Excl.CALLS
-        if (segs.any { it in REC } || flags.recording) return Excl.RECORDER
+    // Noms de fichiers donnés par les applications d'enregistrement et de messagerie.
+    private val CALL_NAME = Regex("^(call[ _-]?rec(ord(ing)?)?s?\\b|call[ _-]\\+?\\d{6,}|(enregistrement|enreg)s?[ _-]+(d[’' _]?)?appel|appel[ _-]+(avec|de|du|vers|entrant|sortant)\\b.*\\d{6})", RegexOption.IGNORE_CASE)
+    private val WA_NAME = Regex("^PTT-\\d{8}-WA\\d+", RegexOption.IGNORE_CASE)
+    private val VOICE_NAME = Regex("^((voice|voix|vocal|m[ée]mo|memo|recording|enregistrement|audio[ _-]?record(ing)?|rec|dictaphone)[ _-]*(\\(?\\d[\\d _.:()-]*)|" +
+        "(nouvel|new)[ _-]+(enregistrement|recording)\\b.*|(voice[ _-]?(memo|note|message|record(ing|er)?)|(m[ée]mo|message|note)s?[ _-]+voca(l|le|ux|les))\\b.*|" +
+        "audio_\\d{4}-\\d{2}-\\d{2}.*)$", RegexOption.IGNORE_CASE)
+    private val GENERIC_FILE = Regex("^(AUD|PTT|audio|voice|file|doc|document|msg|media)?[ _-]*[\\d _.:()@-]*(WA\\d+)?[ _.()\\d-]*$", RegexOption.IGNORE_CASE)
+    private val VOICE_EXT = setOf("amr", "awb", "3gp", "3gpp", "qcp")
+    private val CHAT_EXT = VOICE_EXT + setOf("opus", "ogg", "oga")
+
+    /** Un artiste crédible : ni vide, ni « inconnu », ni le nom d'une application d'enregistrement ou de messagerie. */
+    fun realArtist(artist: String?): Boolean {
+        if (!validTag(artist)) return false
+        val a = compact(artist!!)
+        return a.isNotEmpty() && a !in REC && a !in WA && a !in MSG && CALL_PART.none { it in a } && VOICE_PART.none { it in a }
+    }
+
+    /**
+     * Raison d'exclure un fichier, ou null. Jamais sur le seul format (MP3, M4A, AAC…). Dans l'ordre :
+     * 1. dossier dédié aux appels, vocaux ou mémos : exclu ;
+     * 2. artiste renseigné dans les étiquettes : c'est de la musique, gardé (même dans WhatsApp ou Telegram) ;
+     * 3. nom de fichier typique d'un enregistrement : exclu, où qu'il soit ;
+     * 4. dossier de messagerie ou d'enregistrement : exclu, sauf morceau de messagerie avec un vrai nom.
+     * Sans [fileName], on juge le dossier seul.
+     */
+    fun exclusionFor(relPath: String, flags: Flags = Flags(), fileName: String? = null, tagTitle: String? = null, tagArtist: String? = null): Excl? {
+        val segs = relPath.split('/').map { compact(it) }.filter { it.isNotEmpty() }
+        val inWa = segs.any { it in WA || it.startsWith("whatsappvoice") || it.startsWith("whatsappbusinessvoice") }
+        val inMsg = segs.any { it in MSG }
+        if (segs.any { s -> s in CALL_EXACT || CALL_PART.any { it in s } }) return Excl.CALLS
+        if (segs.any { s -> VOICE_PART.any { it in s } }) return if (inWa) Excl.WHATSAPP else if (inMsg) Excl.MESSAGING else Excl.RECORDER
         if (flags.ringtone || flags.alarm || flags.notification || segs.any { it in SYS }) return Excl.SYSTEM
         if (flags.podcast || flags.audiobook || segs.any { it == "podcasts" || it == "audiobooks" }) return Excl.SPOKEN
+
+        if (realArtist(tagArtist)) return null
+        val inRec = flags.recording || segs.any { it in REC }
+        if (fileName != null) {
+            val base = fileName.replace(EXT, "").trim()
+            val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (CALL_NAME.containsMatchIn(base)) return Excl.CALLS
+            if (WA_NAME.containsMatchIn(base)) return Excl.WHATSAPP
+            if (VOICE_NAME.matches(base) || ext in VOICE_EXT) return if (inWa) Excl.WHATSAPP else if (inMsg) Excl.MESSAGING else Excl.RECORDER
+            if ((inWa || inMsg) && !inRec) {
+                val named = !GENERIC_FILE.matches(base) || (validTag(tagTitle) && !GENERIC_FILE.matches(tagTitle!!))
+                if (named && ext !in CHAT_EXT) return null
+            }
+        }
+        if (inWa) return Excl.WHATSAPP
+        if (inMsg) return Excl.MESSAGING
+        if (inRec) return Excl.RECORDER
         return null
     }
+
+    /** Dossier exclu à la main : le dossier choisi et ses sous-dossiers. [id] = « volume|chemin/ ». */
+    fun inExcludedFolder(id: String, excluded: Set<String>): Boolean =
+        excluded.any { id == it || (it.endsWith("/") && id.startsWith(it)) }
 
     data class Flags(
         val ringtone: Boolean = false, val alarm: Boolean = false, val notification: Boolean = false,

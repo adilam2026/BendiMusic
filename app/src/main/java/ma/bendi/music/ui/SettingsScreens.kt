@@ -46,6 +46,7 @@ import ma.bendi.music.BuildConfig
 import ma.bendi.music.data.Lib
 import ma.bendi.music.data.Repo
 import ma.bendi.music.data.Rules
+import ma.bendi.music.data.folderPath
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
@@ -91,7 +92,8 @@ fun SettingsScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
             Card {
                 SetRow(Icons.Rounded.HelpOutline, "À vérifier", if (lib.review.isEmpty()) "Rien à vérifier" else Rules.count(lib.review.size) + " à trier", { vm.go(Screen.Review) })
                 SetRow(Icons.Rounded.VisibilityOff, "Éléments masqués", "${lib.hidden.size} morceau(x), ${lib.hiddenFolders.size} dossier(s)", { vm.go(Screen.Hidden) })
-                SetRow(Icons.Rounded.Block, "Exclusions automatiques", "WhatsApp, appels, dictaphone, moins de 2 min · ${lib.excluded.values.sum()} fichiers", { vm.go(Screen.Excl) })
+                SetRow(Icons.Rounded.Folder, "Dossiers exclus", "${lib.manualFolders.size} choisi(s) par toi, ${lib.autoFolders.size} automatique(s)", { vm.go(Screen.ExclFolders) })
+                SetRow(Icons.Rounded.Block, "Exclusions automatiques", "Appels, vocaux, dictaphone, moins de 2 min · ${lib.excluded.values.sum()} fichiers", { vm.go(Screen.Excl) })
             }
         }
         item { SectionTitle("Apparence") }
@@ -168,11 +170,62 @@ fun ExclScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
     val c = LocalBm.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item { TopBar("Exclusions automatiques", { vm.back() }) }
-        item { Text("Ces fichiers ne sont jamais montrés. La règle regarde le nom exact de chaque dossier du chemin, pas un mot caché dans un nom.", color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        item { Text("Ces fichiers ne sont pas montrés. La règle regarde le dossier, le nom du fichier et l’artiste, jamais le seul format. Pour réafficher un dossier : Réglages › Dossiers exclus.", color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         items(Rules.Excl.entries.toList()) { e ->
             Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text(e.label, color = c.ink, modifier = Modifier.weight(1f))
                 Text("${lib.excluded[e] ?: 0}", color = c.mut)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderLine(id: String, sub: String?, action: String, onAction: () -> Unit) {
+    val c = LocalBm.current
+    Row(Modifier.padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Folder, null, tint = c.mut); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(folderPath(id), color = c.ink, fontSize = 15.sp)
+            if (sub != null) Text(sub, color = c.mut, fontSize = 12.5.sp)
+        }
+        TextButton(onClick = onAction) { Text(action) }
+    }
+}
+
+/** Réglages › Dossiers exclus : choix manuels, exclusions automatiques et dossiers réautorisés. */
+@Composable
+fun ExclFoldersScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
+    val c = LocalBm.current
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        item { TopBar("Dossiers exclus", { vm.back() }) }
+        item { Text("Un dossier exclu disparaît de l’application avec ses sous-dossiers. Les fichiers restent sur ton téléphone.", color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        item { Button(onClick = { vm.go(Screen.PickFolder) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) { Text("Exclure un dossier") } }
+        item { SectionTitle("Exclus par toi") }
+        if (lib.manualFolders.isEmpty()) item { Text("Aucun pour l’instant.", color = c.mut, modifier = Modifier.padding(horizontal = 20.dp)) }
+        items(lib.manualFolders, key = { "m$it" }) { id -> FolderLine(id, null, "Réafficher") { Repo.includeFolder(id) } }
+        if (lib.allowedFolders.isNotEmpty()) {
+            item { SectionTitle("Toujours affichés") }
+            items(lib.allowedFolders, key = { "o$it" }) { id -> FolderLine(id, "Ignore les exclusions automatiques", "Annuler") { Repo.disallowFolder(id) } }
+        }
+        item { SectionTitle("Exclus automatiquement") }
+        if (lib.autoFolders.isEmpty()) item { Text("Aucun dossier concerné.", color = c.mut, modifier = Modifier.padding(horizontal = 20.dp)) }
+        items(lib.autoFolders, key = { "a" + it.id }) { f ->
+            FolderLine(f.id, f.reason.label + " · " + f.count + if (f.count > 1) " fichiers" else " fichier", "Afficher") { Repo.allowFolder(f.id) }
+        }
+    }
+}
+
+@Composable
+fun PickFolderScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
+    val c = LocalBm.current
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        item { TopBar("Exclure un dossier", { vm.back() }) }
+        item { Text("Tous les dossiers qui contiennent de l’audio affiché.", color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        if (lib.anyFolders.isEmpty()) item { Text("Aucun dossier à exclure.", color = c.mut, modifier = Modifier.padding(20.dp)) }
+        items(lib.anyFolders, key = { it.id }) { f ->
+            FolderLine(f.id, f.count.toString() + if (f.count > 1) " fichiers" else " fichier", "Exclure") {
+                Repo.excludeFolder(f.id); vm.toasts.tryEmit("Dossier exclu.")
             }
         }
     }

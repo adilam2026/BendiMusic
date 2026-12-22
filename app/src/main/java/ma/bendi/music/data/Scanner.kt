@@ -33,8 +33,8 @@ object Scanner {
     fun generation(ctx: Context): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return ""
         val volumes = runCatching { MediaStore.getExternalVolumeNames(ctx) }.getOrDefault(emptySet())
-        // « v2 » : la version 2 relit les durées douteuses, ce qui force une nouvelle analyse après la mise à jour.
-        return "v2|" + volumes.sorted().joinToString(";") { "$it:" + runCatching { MediaStore.getGeneration(ctx, it) }.getOrDefault(0L) }
+        // Ce numéro force une nouvelle analyse après une mise à jour qui change les règles (v3 : exclusions affinées).
+        return "v3|" + volumes.sorted().joinToString(";") { "$it:" + runCatching { MediaStore.getGeneration(ctx, it) }.getOrDefault(0L) }
     }
 
     private fun queryVolume(ctx: Context, vol: String): List<Track> {
@@ -85,7 +85,7 @@ object Scanner {
                     tagTitle = tagTitle, tagArtist = c.getString(iArtist)?.takeIf { Rules.validTag(it) },
                     durationMs = dur, albumId = if (c.isNull(iAlb)) null else c.getLong(iAlb),
                     size = c.getLong(iSize), modified = c.getLong(iMod),
-                    isMusic = c.getInt(iMusic) == 1, excl = Rules.exclusionFor(rel, flags),
+                    isMusic = c.getInt(iMusic) == 1, excl = Rules.exclusionFor(rel, flags, name, tagTitle, c.getString(iArtist)),
                 )
             }
         }
@@ -134,12 +134,11 @@ object Scanner {
                 val ext = n.substringAfterLast('.', "").lowercase()
                 if (ext !in AUDIO_EXT && f.type?.startsWith("audio/") != true) continue
                 val rel = path
-                if (Rules.exclusionFor(rel) != null) continue
                 val size = f.length(); val mod = f.lastModified() / 1000
                 if (!seen.add(n.lowercase() + "|" + size)) continue // déjà indexé par Android
                 val uri = f.uri.toString()
                 val old = prev[uri]
-                if (old != null && old.size == size && old.modified == mod) { res += old.copy(relPath = rel); continue }
+                if (old != null && old.size == size && old.modified == mod) { res += old.copy(relPath = rel, excl = Rules.exclusionFor(rel, Rules.Flags(), n, old.tagTitle, old.tagArtist)); continue }
                 var title: String? = null; var artist: String? = null; var dur: Long? = null
                 runCatching {
                     MediaMetadataRetriever().apply {
@@ -154,7 +153,7 @@ object Scanner {
                     key = "doc:$uri", uri = uri, volume = "folder", relPath = rel, fileName = n,
                     tagTitle = title?.takeIf { Rules.validTag(it) }, tagArtist = artist?.takeIf { Rules.validTag(it) },
                     durationMs = dur?.takeIf { it > 0 }, albumId = null, size = size, modified = mod,
-                    isMusic = true, excl = null, fromFolder = true, durChecked = true,
+                    isMusic = true, excl = Rules.exclusionFor(rel, Rules.Flags(), n, title, artist), fromFolder = true, durChecked = true,
                 )
             }
         }
@@ -162,9 +161,9 @@ object Scanner {
         return res
     }
 
-    fun report(old: List<Track>, new: List<Track>, seconds: Double, visible: Int): ScanReport {
+    fun report(old: List<Track>, new: List<Track>, seconds: Double, visible: Int, shown: (Track) -> Boolean): ScanReport {
         val oldBy = old.associateBy { it.key }; val newBy = new.associateBy { it.key }
-        val considered = { t: Track -> t.excl == null && !Rules.tooShort(t.durationMs, t.durChecked) }
+        val considered = { t: Track -> shown(t) && !Rules.tooShort(t.durationMs, t.durChecked) }
         val added = new.filter { considered(it) && it.key !in oldBy }
         val removedRaw = old.filter { considered(it) && it.key !in newBy }
         // Un fichier déplacé garde souvent son identifiant ; sinon on le reconnaît par nom + taille.

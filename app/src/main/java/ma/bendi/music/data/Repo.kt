@@ -18,6 +18,10 @@ class Lib(
     val hidden: List<Track>,
     val hiddenFolders: List<String>,
     val excluded: Map<Rules.Excl, Int>,
+    val autoFolders: List<AutoFolder>,
+    val allowedFolders: List<String>,
+    val manualFolders: List<String>,
+    val anyFolders: List<AnyFolder>,
     val info: Map<String, Info>,
     val folders: List<Folder>,
     val artists: List<ArtistGroup>,
@@ -27,9 +31,10 @@ class Lib(
     fun info(t: Track): Info = info[t.key] ?: Info(t.fileName, null, Source.FILE, emptyList())
     fun title(t: Track) = info(t).title
     fun artist(t: Track) = info(t).artist
+    val visibleKeys: Set<String> by lazy { visible.mapTo(HashSet()) { it.key } }
     val totalMs: Long get() = visible.sumOf { it.durationMs ?: 0L }
 
-    companion object { val EMPTY = Lib(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyList(), emptyList(), emptyList(), emptyMap()) }
+    companion object { val EMPTY = Lib(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyList(), emptyList(), emptyList(), emptyMap()) }
 }
 
 object Repo {
@@ -66,7 +71,10 @@ object Repo {
             loaded.value = true
             migrateMoved(old, fresh)
             recompute()
-            Scanner.report(old, fresh, secs, _lib.value.visible.size)
+            val allow = store.allowedFolders; val manual = store.excludedFolders
+            Scanner.report(old, fresh, secs, _lib.value.visible.size) {
+                (it.excl == null || it.folderId in allow) && !Rules.inExcludedFolder(it.folderId, manual)
+            }
         }
     }
 
@@ -95,7 +103,11 @@ object Repo {
     fun recompute() {
         val s = store
         val corr = s.corrections; val hiddenK = s.hidden; val hiddenF = s.hiddenFolders; val review = s.review
-        val considered = raw.filter { it.excl == null && !Rules.tooShort(it.durationMs, it.durChecked) }
+        val allow = s.allowedFolders; val manual = s.excludedFolders
+        val outFolders = raw.mapTo(HashSet()) { it.folderId }.filterTo(HashSet()) { Rules.inExcludedFolder(it, manual) }
+        val inPlay = raw.filter { it.folderId !in outFolders }
+        val autoOut = { t: Track -> t.excl != null && t.folderId !in allow }
+        val considered = inPlay.filter { !autoOut(it) && !Rules.tooShort(it.durationMs, it.durChecked) }
         val known = considered.mapNotNull { it.tagArtist }.map { Rules.norm(it) }.toSet()
         val info = HashMap<String, Info>(raw.size)
         for (t in considered) {
@@ -107,11 +119,11 @@ object Repo {
             val amb = if (c == null && t.tagTitle == null && t.tagArtist == null) parsed?.ambiguous.orEmpty() else emptyList()
             info[t.key] = Info(title, artist, src, amb)
         }
-        val reviewList = considered.filter { !it.isMusic && review[it.key] == null && it.key !in hiddenK }
+        val reviewList = considered.filter { !it.isMusic && it.folderId !in allow && it.folderId !in hiddenF && review[it.key] == null && it.key !in hiddenK }
         val visible = considered.filter {
-            it.key !in hiddenK && it.folderId !in hiddenF && (it.isMusic || review[it.key] == "add")
+            it.key !in hiddenK && it.folderId !in hiddenF && (it.isMusic || it.folderId in allow || review[it.key] == "add") && review[it.key] != "hide"
         }
-        val excluded = raw.mapNotNull { it.excl ?: if (Rules.tooShort(it.durationMs, it.durChecked)) Rules.Excl.SHORT else null }.groupingBy { it }.eachCount()
+        val excluded = inPlay.mapNotNull { if (autoOut(it)) it.excl else if (Rules.tooShort(it.durationMs, it.durChecked)) Rules.Excl.SHORT else null }.groupingBy { it }.eachCount()
         val title = { t: Track -> info[t.key]?.title ?: t.fileName }
         // Dossiers
         val byFolder = visible.groupBy { it.folderId }
@@ -131,7 +143,13 @@ object Repo {
         _lib.value = Lib(
             all = raw, visible = visible, review = reviewList,
             hidden = considered.filter { it.key in hiddenK || review[it.key] == "hide" },
-            hiddenFolders = hiddenF.toList(), excluded = excluded, info = info,
+            hiddenFolders = hiddenF.toList(), excluded = excluded,
+            autoFolders = inPlay.filter(autoOut).groupBy { it.folderId }
+                .map { (id, ts) -> AutoFolder(id, ts.groupingBy { it.excl!! }.eachCount().maxByOrNull { it.value }!!.key, ts.size) }
+                .sortedWith(compareBy(collator) { a: AutoFolder -> folderPath(a.id) }),
+            allowedFolders = allow.sorted(), manualFolders = manual.sorted(),
+            anyFolders = inPlay.filter { !autoOut(it) && it.folderId !in hiddenF }.groupingBy { it.folderId }.eachCount()
+                .map { (id, n) -> AnyFolder(id, n) }.sortedWith(compareBy(collator) { a: AnyFolder -> folderPath(a.id) }), info = info,
             folders = folders, artists = artists, titles = titles, byKey = raw.associateBy { it.key },
         )
     }
@@ -146,5 +164,10 @@ object Repo {
     fun unhide(key: String) { store.hidden = store.hidden - key; store.review = store.review - key; recompute() }
     fun hideFolder(id: String) { store.hiddenFolders = store.hiddenFolders + id; recompute() }
     fun unhideFolder(id: String) { store.hiddenFolders = store.hiddenFolders - id; recompute() }
+    /** Exclure un dossier et ses sous-dossiers ; il sort aussi de la liste des dossiers réautorisés. */
+    fun excludeFolder(id: String) { store.excludedFolders = store.excludedFolders + id; store.allowedFolders = store.allowedFolders - id; recompute() }
+    fun includeFolder(id: String) { store.excludedFolders = store.excludedFolders - id; recompute() }
+    fun allowFolder(id: String) { store.allowedFolders = store.allowedFolders + id; recompute() }
+    fun disallowFolder(id: String) { store.allowedFolders = store.allowedFolders - id; recompute() }
     fun decide(key: String, add: Boolean) { store.review = store.review + (key to if (add) "add" else "hide"); recompute() }
 }
