@@ -98,7 +98,7 @@ fun SettingsScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("system" to "Comme le téléphone", "light" to "Clair", "dark" to "Sombre").forEach { (k, l) ->
-                    FilterChip(selected = vm.theme == k, onClick = { vm.setTheme(k) }, label = { Text(l) })
+                    FilterChip(selected = vm.theme == k, onClick = { vm.changeTheme(k) }, label = { Text(l) })
                 }
             }
         }

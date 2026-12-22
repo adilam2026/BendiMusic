@@ -113,9 +113,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun tab(s: Screen) { stack.clear(); stack.add(s) }
     fun go(s: Screen) { stack.add(s) }
     fun back(): Boolean { if (stack.size > 1) { stack.removeAt(stack.lastIndex); return true }; if (top != Screen.Home) { tab(Screen.Home); return true }; return false }
-    fun openView(v: String) { setView(v); tab(Screen.Lib) }
-    fun setView(v: String) { view = v; store.view = v }
-    fun setTheme(t: String) { theme = t; store.theme = t }
+    fun openView(v: String) { changeView(v); tab(Screen.Lib) }
+    fun changeView(v: String) { view = v; store.view = v }
+    fun changeTheme(t: String) { theme = t; store.theme = t }
     fun setDurOrder(desc: Boolean) { durDesc = desc; store.durDesc = desc }
     fun setAuto(on: Boolean) { autoWeekly = on; store.autoWeekly = on; WeeklyScanWorker.apply(getApplication(), on) }
 

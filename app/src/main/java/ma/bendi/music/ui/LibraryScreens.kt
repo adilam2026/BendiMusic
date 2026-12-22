@@ -76,7 +76,7 @@ fun LibraryScreen(vm: MainVm, lib: Lib, pad: PaddingValues, onTrackMenu: (Track)
                     val sel = vm.view == k
                     Text(l, color = if (sel) c.bg else c.ink, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (sel) c.ink else c.surf2)
-                            .clickable { vm.setView(k) }.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            .clickable { vm.changeView(k) }.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
         }
