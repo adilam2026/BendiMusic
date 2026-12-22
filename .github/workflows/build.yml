@@ -1,4 +1,5 @@
 name: Compiler l'APK BendiMusic
+# APK de test uniquement. La version définitive est signée dans le dépôt privé : voir SIGNATURE.md.
 
 on:
   push:
@@ -22,22 +23,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Clé de signature (si les secrets existent)
-        env:
-          KS_B64: ${{ secrets.BM_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/bendi.jks"
-            echo "BM_KEYSTORE=$RUNNER_TEMP/bendi.jks" >> "$GITHUB_ENV"
-          else
-            echo "Aucune clé fournie : version de test (ma.bendi.music.test)."
-          fi
-
       - name: Tests et compilation
-        env:
-          BM_KEYSTORE_PASSWORD: ${{ secrets.BM_KEYSTORE_PASSWORD }}
-          BM_KEY_ALIAS: ${{ secrets.BM_KEY_ALIAS }}
-          BM_KEY_PASSWORD: ${{ secrets.BM_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleRelease
@@ -45,7 +31,7 @@ jobs:
       - name: Renommer l'APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk "out/BendiMusic-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/*.apk "out/BendiMusic-Test-${{ github.run_number }}.apk"
 
       - name: Empreinte de la clé de signature
         run: |
@@ -54,7 +40,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BendiMusic-apk-${{ github.run_number }}
+          name: BendiMusic-Test-${{ github.run_number }}
           path: out/*.apk
           retention-days: 30
 

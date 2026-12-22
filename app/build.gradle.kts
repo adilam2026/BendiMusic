@@ -4,11 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val ksFile = System.getenv("BM_KEYSTORE")?.let { file(it) }
-val hasKey = ksFile != null && ksFile.exists()
-// Version définitive non signée, signée ensuite à part : -PbendiUnsigned
-val unsignedRelease = project.hasProperty("bendiUnsigned")
-val definitive = hasKey || unsignedRelease
+// -PbendiUnsigned : version définitive non signée, signée ensuite dans le dépôt privé (voir SIGNATURE.md).
+// Sans cette option : version de test (ma.bendi.music.test).
+val definitive = project.hasProperty("bendiUnsigned")
 val number = (System.getenv("BM_VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull()
 
 android {
@@ -20,24 +18,13 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = number ?: 1
-        versionName = "1.0." + (number ?: 0)
+        versionName = System.getenv("BM_VERSION_NAME") ?: ("1.1." + (number ?: 0))
         manifestPlaceholders["appLabel"] = "BendiMusic"
-        // Sans clé durable : version de test, qui n'occupe jamais la place de la version définitive.
+        // Version de test, qui n'occupe jamais la place de la version définitive.
         if (!definitive) {
             applicationIdSuffix = ".test"
             versionNameSuffix = "-test"
             manifestPlaceholders["appLabel"] = "BendiMusic Test"
-        }
-    }
-
-    signingConfigs {
-        create("bendi") {
-            if (hasKey) {
-                storeFile = ksFile
-                storePassword = System.getenv("BM_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("BM_KEY_ALIAS")
-                keyPassword = System.getenv("BM_KEY_PASSWORD")
-            }
         }
     }
 
@@ -46,7 +33,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (unsignedRelease) null else signingConfigs.getByName(if (hasKey) "bendi" else "debug")
+            signingConfig = if (definitive) null else signingConfigs.getByName("debug")
         }
     }
 
