@@ -1,6 +1,7 @@
 name: Créer la clé de signature (une seule fois)
 
-# À lancer à la main, une seule fois : Actions > « Créer la clé de signature » > Run workflow.
+# Se lance quand le fichier .github/cle-demande.txt est envoyé sur la branche bendimusic-v2
+# (le bouton « Run workflow » de GitHub n'existe que pour la branche main, qu'on ne touche pas).
 # Avant : ajouter deux secrets dans Settings > Secrets and variables > Actions :
 #   BM_SETUP_TOKEN        jeton GitHub temporaire, limité à ce dépôt, droit « Secrets : lecture et écriture »
 #   BM_BACKUP_PASSPHRASE  phrase de sauvegarde choisie par toi (elle chiffre la copie de secours de la clé)
@@ -8,7 +9,9 @@ name: Créer la clé de signature (une seule fois)
 # et dépose une copie de secours chiffrée de la clé. Aucun mot de passe n'apparaît dans les journaux.
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [ "bendimusic-v2" ]
+    paths: [ ".github/cle-demande.txt" ]
 
 permissions:
   contents: read
