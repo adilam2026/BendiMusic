@@ -4,7 +4,7 @@ set -uo pipefail
 APP=ma.bendi.music; PREF=/data/data/$APP/shared_prefs/bendi.xml; M=/sdcard; mkdir -p s
 ko() { echo "::error::ÉCHEC : $1"; adb logcat -d -b crash | tail -40; vue; cat s/t; exit 1; }
 ok() { echo "OK : $1"; }
-vue() { for _ in 1 2 3; do adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 && adb pull /sdcard/v.xml s/v.xml >/dev/null 2>&1 && break; sleep 2; done
+vue() { for _ in 1 2 3; do adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1 && adb pull /sdcard/v.xml s/v.xml >/dev/null 2>&1 && { grep -q "responding" s/v.xml && ! grep -q "BendiMusic isn" s/v.xml && { adb shell input keyevent BACK; adb shell am start -n $APP/.ui.MainActivity >/dev/null 2>&1; sleep 4; continue; }; break; }; sleep 2; done
   python3 - <<'P' > s/t
 import xml.etree.ElementTree as E,re
 for n in E.parse('s/v.xml').iter('node'):

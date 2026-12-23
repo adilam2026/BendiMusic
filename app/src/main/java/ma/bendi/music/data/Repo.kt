@@ -144,8 +144,8 @@ object Repo {
             all = raw, visible = visible, review = reviewList,
             hidden = considered.filter { it.key in hiddenK || review[it.key] == "hide" },
             hiddenFolders = hiddenF.toList(), excluded = excluded,
-            autoFolders = inPlay.filter(autoOut).groupBy { it.folderId }
-                .map { (id, ts) -> AutoFolder(id, ts.groupingBy { it.excl!! }.eachCount().maxByOrNull { it.value }!!.key, ts.size) }
+            autoFolders = inPlay.groupBy { it.folderId }.filterValues { ts -> ts.any(autoOut) }
+                .map { (id, ts) -> val out = ts.filter(autoOut); AutoFolder(id, out.groupingBy { it.excl!! }.eachCount().maxByOrNull { it.value }!!.key, out.size, ts.size) }
                 .sortedWith(compareBy(collator) { a: AutoFolder -> folderPath(a.id) }),
             allowedFolders = allow.sorted(), manualFolders = manual.sorted(),
             anyFolders = inPlay.filter { !autoOut(it) && it.folderId !in hiddenF }.groupingBy { it.folderId }.eachCount()

@@ -211,7 +211,7 @@ fun ExclFoldersScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
         item { SectionTitle("Exclus automatiquement") }
         if (lib.autoFolders.isEmpty()) item { Text("Aucun dossier concerné.", color = c.mut, modifier = Modifier.padding(horizontal = 20.dp)) }
         items(lib.autoFolders, key = { "a" + it.id }) { f ->
-            FolderLine(f.id, f.reason.label + " · " + f.count + if (f.count > 1) " fichiers" else " fichier", "Afficher") { Repo.allowFolder(f.id) }
+            FolderLine(f.id, f.reason.label + " · " + if (f.count < f.total) "${f.count} sur ${f.total} fichiers, le reste est affiché" else f.count.toString() + if (f.count > 1) " fichiers" else " fichier", "Afficher") { Repo.allowFolder(f.id) }
         }
     }
 }

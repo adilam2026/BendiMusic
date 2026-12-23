@@ -61,7 +61,7 @@ data class Folder(val id: String, val name: String, val parent: String, val sd: 
 data class ArtistGroup(val name: String?, val tracks: List<Track>) { val label get() = name ?: "Artiste inconnu" }
 
 /** Un dossier écarté automatiquement : raison principale et nombre de fichiers. */
-data class AutoFolder(val id: String, val reason: Rules.Excl, val count: Int)
+data class AutoFolder(val id: String, val reason: Rules.Excl, val count: Int, val total: Int)
 
 /** Un dossier du téléphone qui contient de l'audio, pour la liste « Exclure un dossier ». */
 data class AnyFolder(val id: String, val count: Int)
