@@ -39,6 +39,6 @@ adb install -r out/101.apk || ko "mise à jour refusée"
 adb shell dumpsys package $APP | grep -m1 versionCode | grep -q "versionCode=101" || ko "version 101 attendue"
 adb shell cat $PREF | grep -E 'name="(theme|exclF)"' | sort > s/apres; cmp s/avant s/apres || ko "réglages perdus"
 adb shell am start -W -n $APP/.ui.MainActivity >/dev/null; voit "3 morceaux" || ko "bibliothèque après mise à jour"; ok "mise à jour 100 vers 101 : réglages et exclusions gardés"; photo apres
-cherche "Enta Omri" >/dev/null; touche "Bibliothèque"; touche "Titres"; touche "Enta Omri"; sleep 5
+cherche "Enta Omri" >/dev/null; touche "Bibliothèque"; touche "Titres"; voit "Enta Omri" || ko "titre"; read -r x y _ < <(grep -E " Enta Omri$" s/t | grep -v Actions | head -1); adb shell input tap "$x" "$y"; sleep 5
 adb shell dumpsys media_session | grep -qE "state=PlaybackState \{state=(PLAYING\(3\)|3)" || ko "lecture"; ok "lecture en cours"; photo lecteur
 adb shell pidof $APP >/dev/null || ko "application arrêtée"; adb logcat -d -b crash | grep -q "$APP" && ko "plantage"; ok "aucun plantage"
