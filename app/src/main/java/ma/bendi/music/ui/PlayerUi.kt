@@ -1,5 +1,21 @@
 package ma.bendi.music.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import ma.bendi.music.data.MiniRules
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +77,22 @@ import ma.bendi.music.data.Track
 fun MiniPlayer(vm: MainVm, lib: Lib, t: Track) {
     val c = LocalBm.current
     val frac = if (vm.durMs > 0) (vm.posMs.toFloat() / vm.durMs).coerceIn(0f, 1f) else 0f
-    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.ink)
+    val scope = rememberCoroutineScope()
+    val offset = remember(t.key) { Animatable(0f) }
+    var width by remember { mutableFloatStateOf(0f) }
+    val drag = rememberDraggableState { d -> scope.launch { offset.snapTo(offset.value + d) } }
+    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth()
+        .onSizeChanged { width = it.width.toFloat() }
+        .offset { IntOffset(offset.value.roundToInt(), 0) }
+        .graphicsLayer { alpha = 1f - (abs(offset.value) / width.coerceAtLeast(1f)).coerceIn(0f, .7f) }
+        .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
+            // Balayage vers la gauche ou la droite : ferme le mini-lecteur, sinon il revient en place.
+            if (MiniRules.dismissed(offset.value, width, v)) { offset.animateTo(sign(offset.value) * width, tween(160)); vm.closeMini() }
+            else offset.animateTo(0f)
+        })
+        .clip(RoundedCornerShape(18.dp)).background(c.ink)
         .clickable { vm.go(Screen.Player) }) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(t, Modifier.size(44.dp), corner = 10.dp, iconSize = 20.dp)
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(lib.title(t), color = c.bg, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -71,6 +100,7 @@ fun MiniPlayer(vm: MainVm, lib: Lib, t: Track) {
             }
             IconButton(onClick = { vm.toggle() }) { Icon(if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (vm.playing) "Pause" else "Lecture", tint = c.bg) }
             IconButton(onClick = { vm.next() }) { Icon(Icons.Rounded.SkipNext, "Suivant", tint = c.bg) }
+            IconButton(onClick = { vm.closeMini() }, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Close, "Fermer le lecteur", tint = c.bg.copy(alpha = .75f), modifier = Modifier.size(20.dp)) }
         }
         Box(Modifier.fillMaxWidth().height(3.dp).background(c.bg.copy(alpha = .15f))) { Box(Modifier.fillMaxWidth(frac).height(3.dp).background(c.acc)) }
     }

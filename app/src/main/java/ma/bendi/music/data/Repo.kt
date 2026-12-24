@@ -89,6 +89,7 @@ object Repo {
         store.corrections = store.corrections.remap()
         store.review = store.review.remap()
         store.resume = store.resume.remap()
+        map[store.lastStopKey]?.let { store.lastStopKey = it }
         store.hidden = store.hidden.mapTo(HashSet()) { map[it] ?: it }
         store.recent = store.recent.map { map[it] ?: it }
     }

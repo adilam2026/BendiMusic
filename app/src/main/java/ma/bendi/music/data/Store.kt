@@ -59,4 +59,10 @@ class Store(ctx: Context) {
         set(v) { p.edit().putString("lastQ", JSONArray(v).toString()).apply() }
     var lastIndex: Int get() = p.getInt("lastI", 0); set(v) = p.edit().putInt("lastI", v).apply()
     var lastSource: String get() = p.getString("lastSrc", "")!!; set(v) = p.edit().putString("lastSrc", v).apply()
+
+    /** Mini-lecteur fermé par l'utilisateur : on ne recharge pas la file au prochain démarrage. */
+    var miniClosed: Boolean get() = p.getBoolean("miniX", false); set(v) = p.edit().putBoolean("miniX", v).apply()
+    /** Dernière écoute arrêtée en fermant le mini-lecteur, pour la reprendre depuis l'accueil. */
+    var lastStopKey: String get() = p.getString("stopK", "")!!; set(v) = p.edit().putString("stopK", v).apply()
+    var lastStopPos: Long get() = p.getLong("stopP", 0L); set(v) = p.edit().putLong("stopP", v).apply()
 }

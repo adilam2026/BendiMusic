@@ -123,7 +123,7 @@ fun HomeScreen(vm: MainVm, lib: Lib, pad: PaddingValues) {
         val last = cur ?: vm.recent.firstNotNullOfOrNull { k -> lib.byKey[k]?.takeIf { t -> lib.visible.any { it.key == t.key } } }
         if (last != null) item {
             val i = lib.info(last); val isCur = cur?.key == last.key
-            val pos = if (isCur) vm.posMs else (vm.store.resume[last.key] ?: 0L)
+            val pos = if (isCur) vm.posMs else vm.savedPos(last.key)
             val dur = last.durationMs ?: if (isCur) vm.durMs else 0L
             Box(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF111613))) {
                 Canvas(Modifier.size(220.dp).align(Alignment.TopEnd)) {

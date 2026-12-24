@@ -21,6 +21,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import ma.bendi.music.data.MiniRules
 import ma.bendi.music.data.Repo
 import ma.bendi.music.data.Rules
 import ma.bendi.music.data.ScanReport
@@ -74,6 +75,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var source by mutableStateOf(store.lastSource)
     var askResume by mutableStateOf<PendingPlay?>(null)
     var recent by mutableStateOf(store.recent)
+    var miniClosed by mutableStateOf(store.miniClosed)
 
     data class PendingPlay(val keys: List<String>, val index: Int, val src: String, val shuffle: Boolean, val resumeAt: Long)
 
@@ -200,7 +202,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val lib = Repo.lib.value
         val folder = lib.folders.firstOrNull { it.id == t.folderId }?.tracks?.map { it.key } ?: listOf(t.key)
         val i = folder.indexOf(t.key).coerceAtLeast(0)
-        val at = store.resume[t.key] ?: 0L
+        val at = MiniRules.resumeAt(t.key, store.resume, store.lastStopKey, store.lastStopPos)
         start(folder, i, "f|${t.folderId}", false, at)
         if (at > 0) toasts.tryEmit("Reprise à ${Rules.fmt(at)}.")
     }
@@ -211,6 +213,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val tracks = keys.mapNotNull { lib.byKey[it] }
         if (tracks.isEmpty()) return
         val items: List<MediaItem> = tracks.map { PlaybackService.item(it, lib) }
+        miniClosed = false; store.miniClosed = false
         c.shuffleModeEnabled = false
         c.setMediaItems(items, i.coerceIn(0, items.size - 1), at)
         c.prepare(); c.play()
@@ -218,6 +221,24 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         store.lastQueue = tracks.map { it.key }; store.lastIndex = i
         if (shuffled) shuffle = true
     }
+
+    /** Croix ou balayage : arrête la lecture, libère la place et garde la position pour l'accueil. */
+    fun closeMini() {
+        val c = controller
+        val key = curKey
+        if (key != null) {
+            val pos = c?.currentPosition ?: posMs
+            val dur = c?.duration?.takeIf { it != C.TIME_UNSET } ?: durMs
+            store.lastStopKey = key; store.lastStopPos = MiniRules.posToKeep(pos, dur)
+            store.recent = (listOf(key) + store.recent.filter { it != key }).take(30)
+        }
+        miniClosed = true; store.miniClosed = true
+        c?.run { pause(); stop(); clearMediaItems() }
+        recent = store.recent
+    }
+
+    /** Position affichée et reprise pour un morceau qui n'est pas en cours. */
+    fun savedPos(key: String): Long = MiniRules.resumeAt(key, store.resume, store.lastStopKey, store.lastStopPos)
 
     fun toggle() { val c = controller ?: return; if (c.isPlaying) c.pause() else { if (c.playbackState == Player.STATE_ENDED) c.seekTo(0); c.play() } }
     fun next() { controller?.seekToNext() }

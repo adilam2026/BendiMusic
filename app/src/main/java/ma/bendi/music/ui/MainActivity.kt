@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import ma.bendi.music.data.MiniRules
 import ma.bendi.music.data.Repo
 import ma.bendi.music.data.Track
 
@@ -175,7 +176,7 @@ private fun Main(vm: MainVm) {
                     Screen.Player -> {}
                 }
             }
-            if (cur != null) MiniPlayer(vm, lib, cur)
+            if (cur != null && MiniRules.visible(vm.curKey, vm.miniClosed)) MiniPlayer(vm, lib, cur)
             run {
                 NavigationBar(containerColor = c.surf, tonalElevation = 0.dp) {
                     listOf(Triple(Screen.Home, "Accueil", Icons.Rounded.Home), Triple(Screen.Lib, "Bibliothèque", Icons.Rounded.LibraryMusic),

@@ -70,6 +70,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun restoreQueue(player: ExoPlayer) {
         val s = Repo.store; val lib = Repo.lib.value
+        if (s.miniClosed) return // fermé par l'utilisateur : rien ne se réaffiche tant qu'aucun morceau n'est relancé
         val items = s.lastQueue.mapNotNull { lib.byKey[it] }.map { item(it, lib) }
         if (items.isEmpty()) return
         val idx = s.lastIndex.coerceIn(0, items.size - 1)

@@ -41,4 +41,17 @@ adb shell cat $PREF | grep -E 'name="(theme|exclF)"' | sort > s/apres; cmp s/ava
 adb shell am start -W -n $APP/.ui.MainActivity >/dev/null; voit "3 morceaux" || ko "bibliothèque après mise à jour"; ok "mise à jour 100 vers 101 : réglages et exclusions gardés"; photo apres
 cherche "Enta Omri" >/dev/null; touche "Bibliothèque"; touche "Titres"; voit "Enta Omri" || ko "titre"; read -r x y _ < <(grep -E " Enta Omri$" s/t | grep -v Actions | head -1); adb shell input tap "$x" "$y"; sleep 5
 adb shell dumpsys media_session | grep -qE "state=PlaybackState \{state=(PLAYING\(3\)|3)" || ko "lecture"; ok "lecture en cours"; photo lecteur
+# Mini-lecteur : la pause le garde, la croix et le balayage le ferment, rien ne revient tout seul.
+absent() { sleep 2; vue; ! grep -qF -- "$1" s/t; }
+etat() { adb shell dumpsys media_session | grep -qE "state=PlaybackState \{state=($1)"; }
+adb shell input keyevent BACK; sleep 2; voit "Fermer le lecteur" || ko "croix du mini-lecteur"; sleep 4
+touche "Pause"; sleep 2; etat "PAUSED\(2\)|2" || ko "pause"; voit "Fermer le lecteur" || ko "mini-lecteur gardé en pause"; ok "pause : le mini-lecteur reste affiché"
+touche "Fermer le lecteur"; absent "Fermer le lecteur" || ko "mini-lecteur toujours affiché après la croix"; etat "PLAYING\(3\)|3" && ko "lecture pas arrêtée"
+for e in Accueil Bibliothèque Rechercher Réglages Accueil; do touche "$e"; absent "Fermer le lecteur" || ko "mini-lecteur réaffiché sur $e"; done; ok "croix : lecture arrêtée, place libérée sur tous les onglets"; photo ferme
+adb shell am force-stop $APP; adb shell am start -W -n $APP/.ui.MainActivity >/dev/null; sleep 4
+voit "Reprendre" || ko "reprise de la dernière écoute"; absent "Fermer le lecteur" || ko "mini-lecteur réaffiché au redémarrage"; ok "redémarrage : pas de mini-lecteur, dernière écoute proposée"
+read -r x y _ < <(grep -E " Reprendre$" s/t | head -1); adb shell input tap "$x" "$y"; sleep 4
+voit "Fermer le lecteur" || ko "mini-lecteur après reprise"; etat "PLAYING\(3\)|3" || ko "lecture après reprise"; ok "reprise depuis l'accueil"
+read -r _ y _ < <(grep -F "Fermer le lecteur" s/t | tail -1); adb shell input swipe 150 "$y" 1000 "$y" 250; sleep 2
+absent "Fermer le lecteur" || ko "balayage du mini-lecteur"; etat "PLAYING\(3\)|3" && ko "lecture pas arrêtée après balayage"; ok "balayage : mini-lecteur fermé"
 adb shell pidof $APP >/dev/null || ko "application arrêtée"; adb logcat -d -b crash | grep -q "$APP" && ko "plantage"; ok "aucun plantage"
