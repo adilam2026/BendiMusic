@@ -52,6 +52,6 @@ adb shell am force-stop $APP; adb shell am start -W -n $APP/.ui.MainActivity >/d
 voit "Reprendre" || ko "reprise de la dernière écoute"; absent "Fermer le lecteur" || ko "mini-lecteur réaffiché au redémarrage"; ok "redémarrage : pas de mini-lecteur, dernière écoute proposée"
 read -r x y _ < <(grep -E " Reprendre$" s/t | head -1); adb shell input tap "$x" "$y"; sleep 4
 voit "Fermer le lecteur" || ko "mini-lecteur après reprise"; etat "PLAYING\(3\)|3" || ko "lecture après reprise"; ok "reprise depuis l'accueil"
-read -r _ y _ < <(grep -F "Fermer le lecteur" s/t | tail -1); adb shell input swipe 150 "$y" 1000 "$y" 250; sleep 2
+read -r _ y _ < <(grep -F "Fermer le lecteur" s/t | tail -1); adb shell input swipe 250 "$y" 1000 "$y" 450; sleep 2
 absent "Fermer le lecteur" || ko "balayage du mini-lecteur"; etat "PLAYING\(3\)|3" && ko "lecture pas arrêtée après balayage"; ok "balayage : mini-lecteur fermé"
 adb shell pidof $APP >/dev/null || ko "application arrêtée"; adb logcat -d -b crash | grep -q "$APP" && ko "plantage"; ok "aucun plantage"

@@ -1,17 +1,15 @@
 package ma.bendi.music.ui
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
-import kotlinx.coroutines.launch
 import ma.bendi.music.data.MiniRules
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -77,18 +75,18 @@ import ma.bendi.music.data.Track
 fun MiniPlayer(vm: MainVm, lib: Lib, t: Track) {
     val c = LocalBm.current
     val frac = if (vm.durMs > 0) (vm.posMs.toFloat() / vm.durMs).coerceIn(0f, 1f) else 0f
-    val scope = rememberCoroutineScope()
-    val offset = remember(t.key) { Animatable(0f) }
+    var dx by remember(t.key) { mutableFloatStateOf(0f) }
     var width by remember { mutableFloatStateOf(0f) }
-    val drag = rememberDraggableState { d -> scope.launch { offset.snapTo(offset.value + d) } }
+    val drag = rememberDraggableState { d -> dx += d }
     Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth()
         .onSizeChanged { width = it.width.toFloat() }
-        .offset { IntOffset(offset.value.roundToInt(), 0) }
-        .graphicsLayer { alpha = 1f - (abs(offset.value) / width.coerceAtLeast(1f)).coerceIn(0f, .7f) }
+        .offset { IntOffset(dx.roundToInt(), 0) }
+        .graphicsLayer { alpha = 1f - (abs(dx) / width.coerceAtLeast(1f)).coerceIn(0f, .7f) }
         .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
             // Balayage vers la gauche ou la droite : ferme le mini-lecteur, sinon il revient en place.
-            if (MiniRules.dismissed(offset.value, width, v)) { offset.animateTo(sign(offset.value) * width, tween(160)); vm.closeMini() }
-            else offset.animateTo(0f)
+            val close = MiniRules.dismissed(dx, width, v)
+            animate(dx, if (close) sign(dx) * width else 0f, animationSpec = tween(160)) { value, _ -> dx = value }
+            if (close) vm.closeMini()
         })
         .clip(RoundedCornerShape(18.dp)).background(c.ink)
         .clickable { vm.go(Screen.Player) }) {
