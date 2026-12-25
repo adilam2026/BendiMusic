@@ -1,6 +1,7 @@
 package ma.bendi.music.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
 import android.util.Size
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,11 +36,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ma.bendi.music.R
 import ma.bendi.music.data.Track
 
 private object Thumbs {
     val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
     val missing = HashSet<String>()
+    /** Logo BendiMusic, décodé une seule fois, pour les morceaux sans pochette. */
+    var logo: ImageBitmap? = null
 }
 
 val HUES = listOf(
@@ -49,7 +54,7 @@ val HUES = listOf(
 
 fun hueFor(key: String): Pair<Color, Color> = HUES[(key.hashCode() and 0x7fffffff) % HUES.size]
 
-/** Pochette du morceau si le fichier en contient une, sinon une vignette colorée. */
+/** Pochette du morceau si le fichier en contient une, sinon le logo BendiMusic. */
 @Composable
 fun Cover(t: Track?, modifier: Modifier = Modifier, corner: Dp = 14.dp, iconSize: Dp = 28.dp) {
     val ctx = LocalContext.current
@@ -65,9 +70,14 @@ fun Cover(t: Track?, modifier: Modifier = Modifier, corner: Dp = 14.dp, iconSize
         if (b != null) {
             Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            val (c1, c2) = if (t == null) (LocalBm.current.surf2 to LocalBm.current.surf2) else hueFor(t.key)
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c2))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = if (t == null) 0.4f else 0.85f), modifier = Modifier.size(iconSize))
+            if (t != null) {
+                val logo = Thumbs.logo ?: BitmapFactory.decodeResource(ctx.resources, R.drawable.cover_default).asImageBitmap().also { Thumbs.logo = it }
+                Image(logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                val c1 = LocalBm.current.surf2
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c1, c1))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.4f), modifier = Modifier.size(iconSize))
+                }
             }
         }
     }
